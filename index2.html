@@ -1,0 +1,1126 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simulador 1: Causa → Efecto en Producción | Torre de Control</title>
+  <style>
+    :root {
+      --bg: #08111f;
+      --panel: #0f172a;
+      --panel2: #111827;
+      --card: #162033;
+      --text: #f8fafc;
+      --muted: #cbd5e1;
+      --line: #334155;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --bad: #ef4444;
+      --info: #38bdf8;
+      --purple: #a78bfa;
+      --white: #ffffff;
+      --shadow: 0 24px 60px rgba(0,0,0,.38);
+      --radius: 22px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Roboto, Arial, sans-serif;
+      color: var(--text);
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 10% 5%, rgba(56, 189, 248, .18), transparent 28%),
+        radial-gradient(circle at 85% 10%, rgba(167, 139, 250, .16), transparent 24%),
+        linear-gradient(135deg, #08111f 0%, #0f172a 50%, #020617 100%);
+    }
+
+    .app {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 22px;
+    }
+
+    .topbar {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 16px;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: clamp(22px, 3vw, 34px);
+      letter-spacing: -.035em;
+    }
+
+    .brand p {
+      margin: 7px 0 0;
+      color: var(--muted);
+      font-size: 14.5px;
+      line-height: 1.45;
+    }
+
+    .screen {
+      display: none;
+      animation: fade .25s ease;
+    }
+    .screen.active { display: block; }
+    @keyframes fade { from { opacity: .35; transform: translateY(6px); } }
+
+    .progress-wrap {
+      background: rgba(255, 255, 255, .055);
+      border: 1px solid rgba(255, 255, 255, .10);
+      border-radius: 999px;
+      height: 12px;
+      overflow: hidden;
+      margin-bottom: 18px;
+    }
+
+    .progress {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, var(--info), var(--ok));
+      transition: .35s;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    .layout.single {
+      grid-template-columns: 1fr;
+      max-width: 980px;
+      margin: 0 auto;
+    }
+
+    .panel {
+      background: rgba(15, 23, 42, .88);
+      border: 1px solid rgba(255, 255, 255, .10);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .panel-header {
+      padding: 18px 20px;
+      border-bottom: 1px solid rgba(255, 255, 255, .08);
+      background: rgba(255, 255, 255, .04);
+    }
+
+    .panel-header small {
+      color: var(--info);
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      font-size: 11px;
+    }
+
+    .panel-header h2 {
+      margin: 6px 0 0;
+      font-size: clamp(21px, 3vw, 31px);
+      letter-spacing: -.03em;
+    }
+
+    .panel-body {
+      padding: 20px;
+    }
+
+    .lead {
+      color: var(--muted);
+      line-height: 1.62;
+      font-size: 15px;
+      margin: 0 0 14px;
+    }
+
+    .control-group {
+      margin: 18px 0;
+      display: grid;
+      gap: 8px;
+    }
+
+    .control-group label {
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      color: var(--muted);
+    }
+
+    .toggle-box {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 12px;
+      align-items: center;
+      padding: 12px;
+      background: rgba(255, 255, 255, .052);
+      border: 1px solid rgba(255, 255, 255, .09);
+      border-radius: 14px;
+      cursor: pointer;
+      transition: .2s;
+    }
+
+    .toggle-box:hover {
+      background: rgba(255, 255, 255, .08);
+    }
+
+    input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      cursor: pointer;
+      accent-color: var(--info);
+    }
+
+    .toggle-box span {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .slider-group {
+      display: grid;
+      gap: 8px;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      height: 8px;
+      border-radius: 5px;
+      background: linear-gradient(90deg, #334155 0%, #475569 100%);
+      outline: none;
+      -webkit-appearance: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--info), var(--purple));
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(56, 189, 248, .35);
+      transition: .2s;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      box-shadow: 0 6px 18px rgba(56, 189, 248, .5);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--info), var(--purple));
+      cursor: pointer;
+      border: none;
+      box-shadow: 0 4px 12px rgba(56, 189, 248, .35);
+    }
+
+    .slider-value {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(56, 189, 248, .15);
+      color: var(--info);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 13px;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 16px;
+    }
+
+    .kpi {
+      border-radius: 16px;
+      padding: 16px;
+      background: rgba(255, 255, 255, .052);
+      border: 1px solid rgba(255, 255, 255, .09);
+      transition: .3s;
+    }
+
+    .kpi:hover {
+      border-color: rgba(255, 255, 255, .15);
+      background: rgba(255, 255, 255, .07);
+    }
+
+    .kpi-label {
+      font-size: 12px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      margin-bottom: 8px;
+      font-weight: 700;
+    }
+
+    .kpi-value {
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: -.02em;
+      font-family: "Courier New", monospace;
+      margin-bottom: 6px;
+    }
+
+    .kpi-unit {
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .status-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .status-green { background: var(--ok); }
+    .status-yellow { background: var(--warn); }
+    .status-red { background: var(--bad); }
+
+    .chart-wrapper {
+      background: rgba(255, 255, 255, .04);
+      border: 1px solid rgba(255, 255, 255, .08);
+      border-radius: 16px;
+      padding: 16px;
+      margin-top: 18px;
+    }
+
+    canvas {
+      width: 100%;
+      height: auto;
+      display: block;
+      max-width: 100%;
+    }
+
+    .legend {
+      display: flex;
+      gap: 20px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-top: 12px;
+      font-size: 13px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .legend-box {
+      width: 16px;
+      height: 16px;
+      border-radius: 3px;
+    }
+
+    .nav {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-top: 18px;
+    }
+
+    .nav .right { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+
+    button {
+      appearance: none;
+      border: 0;
+      border-radius: 15px;
+      padding: 12px 16px;
+      font-weight: 800;
+      cursor: pointer;
+      color: #06121f;
+      background: linear-gradient(135deg, #38bdf8, #22c55e);
+      box-shadow: 0 14px 28px rgba(34, 197, 94, .18);
+      transition: .18s;
+    }
+
+    button:hover { transform: translateY(-1px); filter: brightness(1.04); }
+    button.secondary { background: #e5e7eb; color: #111827; box-shadow: none; }
+    button.ghost {
+      background: rgba(255, 255, 255, .07);
+      color: var(--text);
+      border: 1px solid rgba(255, 255, 255, .10);
+      box-shadow: none;
+    }
+    button.warn { background: linear-gradient(135deg, #fbbf24, #fb7185); color: #111827; }
+    button:disabled { opacity: .45; cursor: not-allowed; transform: none; filter: none; }
+
+    .feedback {
+      border-radius: 12px;
+      padding: 12px;
+      margin-top: 12px;
+      font-size: 13px;
+      display: none;
+      animation: slideIn .3s ease;
+    }
+
+    .feedback.show { display: block; }
+
+    .feedback.ok {
+      background: rgba(34, 197, 94, .15);
+      border: 1px solid rgba(34, 197, 94, .3);
+      color: #86efac;
+    }
+
+    .feedback.error {
+      background: rgba(239, 68, 68, .15);
+      border: 1px solid rgba(239, 68, 68, .3);
+      color: #fca5a5;
+    }
+
+    @keyframes slideIn { from { opacity: 0; transform: translateY(-6px); } }
+
+    .toast {
+      position: fixed;
+      bottom: -100px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(34, 197, 94, .95);
+      color: white;
+      padding: 12px 24px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      z-index: 9999;
+      transition: .3s;
+      box-shadow: 0 10px 30px rgba(34, 197, 94, .3);
+    }
+
+    .toast.show { bottom: 20px; }
+
+    @media (max-width: 1024px) {
+      .layout { grid-template-columns: 1fr; }
+      .kpi-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="topbar">
+      <div class="brand">
+        <h1>🎮 Simulador 1: Causa → Efecto</h1>
+        <p>Observa cómo decisiones operacionales impactan en cascada en KPIs</p>
+      </div>
+    </div>
+
+    <div class="progress-wrap">
+      <div class="progress" id="progress"></div>
+    </div>
+
+    <!-- SCREEN 0: INTRODUCCIÓN -->
+    <div class="screen active" id="screen0">
+      <div class="layout single">
+        <div class="panel">
+          <div class="panel-header">
+            <small>Inicio</small>
+            <h2>Bienvenido al Simulador</h2>
+          </div>
+          <div class="panel-body">
+            <p class="lead">Este simulador demuestra cómo una causa especial (cambio de proveedor, paro, reentrenamiento) impacta en tiempo real sobre indicadores clave: producción, defectos, disponibilidad y EGE.</p>
+
+            <div style="margin-top: 20px; padding: 16px; background: rgba(56, 189, 248, .12); border-radius: 12px; border-left: 4px solid var(--info);">
+              <p style="margin: 0; font-size: 14px; color: var(--muted);"><strong>Objetivo pedagógico:</strong> Entender que en manufactura, nada ocurre aislado. Una pequeña causa especial genera efectos en cascada que degradan múltiples indicadores simultáneamente.</p>
+            </div>
+
+            <div style="margin-top: 20px; display: grid; gap: 10px;">
+              <div style="display: grid; grid-template-columns: auto 1fr; gap: 12px; padding: 12px; background: rgba(255, 255, 255, .052); border-radius: 12px;">
+                <span style="font-size: 20px;">📊</span>
+                <span><strong>Indicadores en vivo:</strong> Producción, Defectos, EGE, DPMO</span>
+              </div>
+              <div style="display: grid; grid-template-columns: auto 1fr; gap: 12px; padding: 12px; background: rgba(255, 255, 255, .052); border-radius: 12px;">
+                <span style="font-size: 20px;">⚙️</span>
+                <span><strong>Controles interactivos:</strong> Inyecta causas especiales, ajusta parámetros</span>
+              </div>
+              <div style="display: grid; grid-template-columns: auto 1fr; gap: 12px; padding: 12px; background: rgba(255, 255, 255, .052); border-radius: 12px;">
+                <span style="font-size: 20px;">📈</span>
+                <span><strong>Gráfico dinámico:</strong> Visualiza evolución de 30 días simulados</span>
+              </div>
+            </div>
+
+            <div class="nav">
+              <div></div>
+              <div class="right">
+                <button onclick="gotoScreen(1)">Comenzar →</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SCREEN 1: PANEL DE CONTROL -->
+    <div class="screen" id="screen1">
+      <div class="layout">
+        <!-- Panel Controles -->
+        <div class="panel">
+          <div class="panel-header">
+            <small>Panel de Control</small>
+            <h2>Causas Especiales</h2>
+          </div>
+          <div class="panel-body">
+            <p class="lead">Activa causas especiales para ver su efecto en cascada.</p>
+
+            <div class="control-group">
+              <label>Inyectar causas especiales</label>
+              
+              <div class="toggle-box" onclick="toggleCheck(this)">
+                <input type="checkbox" id="proveedor" onchange="updateSimulation()">
+                <span>📦 Cambio a Proveedor B (defectos +6%)</span>
+              </div>
+
+              <div class="toggle-box" onclick="toggleCheck(this)">
+                <input type="checkbox" id="mantenimiento" onchange="updateSimulation()">
+                <span>🔧 Mantenimiento Preventivo (paro -2h)</span>
+              </div>
+
+              <div class="toggle-box" onclick="toggleCheck(this)">
+                <input type="checkbox" id="reentrenamiento" onchange="updateSimulation()">
+                <span>👥 Reentrenamiento (mejora -1.5%)</span>
+              </div>
+            </div>
+
+            <hr style="border: 0; border-top: 1px solid rgba(255,255,255,.10); margin: 20px 0;">
+
+            <div class="control-group">
+              <label>Parámetro: Desempeño Operarios</label>
+              <div class="slider-group">
+                <input type="range" id="desempenoOperarios" min="50" max="120" value="100" onchange="updateSimulation()">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                  <span style="font-size: 12px; color: var(--muted);">Bajo rendimiento</span>
+                  <span class="slider-value"><span id="desempenoVal">100</span>%</span>
+                  <span style="font-size: 12px; color: var(--muted);">Óptimo</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <label>Parámetro: Disponibilidad Equipos</label>
+              <div class="slider-group">
+                <input type="range" id="disponibilidad" min="70" max="100" value="95" onchange="updateSimulation()">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                  <span style="font-size: 12px; color: var(--muted);">Con paros</span>
+                  <span class="slider-value"><span id="disponibilidadVal">95</span>%</span>
+                  <span style="font-size: 12px; color: var(--muted);">Ideal</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <label>Parámetro: Variabilidad Proceso</label>
+              <div class="slider-group">
+                <input type="range" id="variabilidad" min="0" max="100" value="35" onchange="updateSimulation()">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                  <span style="font-size: 12px; color: var(--muted);">Controlado</span>
+                  <span class="slider-value"><span id="variabilidadVal">35</span>%</span>
+                  <span style="font-size: 12px; color: var(--muted);">Caótico</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="nav">
+              <button class="ghost" onclick="resetarSimulacion()">↻ Resetear</button>
+              <button class="ghost" onclick="exportarCSV()">⬇ Descargar</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Panel KPIs -->
+        <div class="panel">
+          <div class="panel-header">
+            <small>Indicadores en Tiempo Real</small>
+            <h2>KPIs Actuales</h2>
+          </div>
+          <div class="panel-body">
+            <p class="lead">Valores calculados en tiempo real basados en tus controles.</p>
+
+            <div class="kpi-grid">
+              <div class="kpi">
+                <div class="kpi-label">Producción Real</div>
+                <div class="kpi-value" id="produccionReal">1,020</div>
+                <div class="kpi-unit">
+                  <span class="status-dot status-yellow" id="prodStatus"></span>
+                  <span>piezas/turno (meta: 1,200)</span>
+                </div>
+              </div>
+
+              <div class="kpi">
+                <div class="kpi-label">Tasa de Defectos</div>
+                <div class="kpi-value" id="tasaDefectos">2.5%</div>
+                <div class="kpi-unit">
+                  <span class="status-dot status-yellow" id="defecStatus"></span>
+                  <span>objetivo: &lt;2%</span>
+                </div>
+              </div>
+
+              <div class="kpi">
+                <div class="kpi-label">EGE (Efectividad)</div>
+                <div class="kpi-value" id="ege">68%</div>
+                <div class="kpi-unit">
+                  <span class="status-dot status-yellow" id="egeStatus"></span>
+                  <span>objetivo: &gt;70%</span>
+                </div>
+              </div>
+
+              <div class="kpi">
+                <div class="kpi-label">DPMO</div>
+                <div class="kpi-value" id="dpmo">24,509</div>
+                <div class="kpi-unit">
+                  <span class="status-dot status-red" id="dpmoStatus"></span>
+                  <span>objetivo: &lt;3,400</span>
+                </div>
+              </div>
+
+              <div class="kpi">
+                <div class="kpi-label">Defectos Absolutos</div>
+                <div class="kpi-value" id="defectosAbs">25</div>
+                <div class="kpi-unit">piezas defectuosas</div>
+              </div>
+
+              <div class="kpi">
+                <div class="kpi-label">Disponibilidad</div>
+                <div class="kpi-value" id="disponReal">95%</div>
+                <div class="kpi-unit">tiempo efectivo</div>
+              </div>
+            </div>
+
+            <div style="margin-top: 16px; padding: 12px; background: rgba(56, 189, 248, .10); border-radius: 12px; border-left: 3px solid var(--info); font-size: 13px;">
+              <strong style="color: var(--info);">Insights:</strong>
+              <p id="insights" style="margin: 6px 0 0; color: var(--muted);">Ajusta los controles para ver el impacto.</p>
+            </div>
+
+            <div class="nav">
+              <div></div>
+              <div class="right">
+                <button class="ghost" onclick="gotoScreen(0)">← Atrás</button>
+                <button onclick="gotoScreen(2)">Gráfico → </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SCREEN 2: GRÁFICO EVOLUTIVO -->
+    <div class="screen" id="screen2">
+      <div class="layout single">
+        <div class="panel">
+          <div class="panel-header">
+            <small>Análisis de Evolución</small>
+            <h2>30 Días Simulados</h2>
+          </div>
+          <div class="panel-body">
+            <p class="lead">Gráfico de tendencias: cómo evolucionan producción, defectos y EGE durante 30 días con las causas especiales que activaste.</p>
+
+            <div class="chart-wrapper">
+              <canvas id="chartEvolucion"></canvas>
+            </div>
+
+            <div class="legend">
+              <div class="legend-item">
+                <div class="legend-box" style="background: #22c55e;"></div>
+                <span>Producción Real</span>
+              </div>
+              <div class="legend-item">
+                <div class="legend-box" style="background: #f59e0b;"></div>
+                <span>Tasa Defectos (%)</span>
+              </div>
+              <div class="legend-item">
+                <div class="legend-box" style="background: #38bdf8;"></div>
+                <span>EGE (%)</span>
+              </div>
+            </div>
+
+            <div style="margin-top: 20px; padding: 14px; background: rgba(255, 255, 255, .052); border-radius: 12px; border: 1px solid rgba(255, 255, 255, .08);">
+              <p style="margin: 0; font-size: 13px; color: var(--muted);"><strong>Análisis recomendado:</strong></p>
+              <p style="margin: 6px 0 0; font-size: 13px; color: var(--muted);">¿En qué día(s) se nota el mayor impacto de las causas especiales? ¿Cuál es el tiempo de recuperación estimado después de implementar mejoras?</p>
+            </div>
+
+            <div class="nav">
+              <div></div>
+              <div class="right">
+                <button class="ghost" onclick="gotoScreen(1)">← Atrás</button>
+                <button onclick="gotoScreen(3)">Conclusiones →</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SCREEN 3: CONCLUSIONES -->
+    <div class="screen" id="screen3">
+      <div class="layout single">
+        <div class="panel">
+          <div class="panel-header">
+            <small>Reflexión Final</small>
+            <h2>¿Qué Aprendiste?</h2>
+          </div>
+          <div class="panel-body">
+            <p class="lead">Ahora que viste cómo una causa especial impacta en cascada, reflexiona sobre estas preguntas.</p>
+
+            <div style="margin-top: 18px;">
+              <div style="margin-bottom: 16px;">
+                <p style="margin: 0 0 10px; font-weight: 700; color: var(--text);">1. ¿Cuál fue el mayor impacto de las causas que activaste?</p>
+                <input type="text" id="q1" style="width: 100%; padding: 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,.15); background: rgba(255,255,255,.05); color: var(--text); font-family: inherit;" placeholder="Tu respuesta aquí...">
+              </div>
+
+              <div style="margin-bottom: 16px;">
+                <p style="margin: 0 0 10px; font-weight: 700; color: var(--text);">2. ¿Por qué una causa especial afecta múltiples indicadores simultáneamente?</p>
+                <input type="text" id="q2" style="width: 100%; padding: 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,.15); background: rgba(255,255,255,.05); color: var(--text); font-family: inherit;" placeholder="Tu respuesta aquí...">
+              </div>
+
+              <div style="margin-bottom: 16px;">
+                <p style="margin: 0 0 10px; font-weight: 700; color: var(--text);">3. ¿Qué indicadores deberías monitorear en una torre de control para detectar esta causa especial temprano?</p>
+                <textarea id="q3" style="width: 100%; height: 80px; padding: 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,.15); background: rgba(255,255,255,.05); color: var(--text); font-family: inherit; resize: none;" placeholder="Tu respuesta aquí..."></textarea>
+              </div>
+            </div>
+
+            <div class="nav">
+              <div></div>
+              <div class="right">
+                <button class="ghost" onclick="gotoScreen(2)">← Atrás</button>
+                <button onclick="exportarReflexion()">💾 Guardar Reflexión</button>
+                <button onclick="resetarTodo()">🔄 Reiniciar</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    let currentScreen = 0;
+    let historicoSimulacion = [];
+
+    function $(id) { return document.getElementById(id); }
+
+    function gotoScreen(n) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      $('screen' + n).classList.add('active');
+      currentScreen = n;
+      const progress = Math.round((n / 3) * 100);
+      $('progress').style.width = progress + '%';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+
+      // Corrección del gráfico: el canvas está en una pantalla oculta al iniciar.
+      // Se redibuja después de mostrar la pantalla para que tome el ancho real.
+      if (n === 2) {
+        setTimeout(actualizarGrafico, 80);
+      }
+    }
+
+    function toggleCheck(elem) {
+      const checkbox = elem.querySelector('input[type="checkbox"]');
+      checkbox.checked = !checkbox.checked;
+      updateSimulation();
+    }
+
+    function updateSimulation() {
+      const proveedor = $('proveedor').checked;
+      const mantenimiento = $('mantenimiento').checked;
+      const reentrenamiento = $('reentrenamiento').checked;
+      const desempeno = parseInt($('desempenoOperarios').value);
+      const disponibilidad = parseInt($('disponibilidad').value);
+      const variabilidad = parseInt($('variabilidad').value);
+
+      // Actualizar etiquetas
+      $('desempenoVal').textContent = desempeno;
+      $('disponibilidadVal').textContent = disponibilidad;
+      $('variabilidadVal').textContent = variabilidad;
+
+      // Cálculos base
+      let produccionBase = 1200;
+      let tasaDefectosBase = 0.025;
+      let disponibilidadReal = disponibilidad / 100;
+      let rendimiento = desempeno / 100;
+
+      // Causas especiales
+      if (proveedor) {
+        tasaDefectosBase = 0.08;
+        produccionBase *= 0.92;
+      }
+
+      if (mantenimiento) {
+        disponibilidadReal *= 0.75;
+        produccionBase *= 0.75;
+      }
+
+      if (reentrenamiento) {
+        tasaDefectosBase = 0.015;
+        rendimiento *= 1.05;
+      }
+
+      // Variabilidad
+      const variabilidadFactor = (100 - variabilidad) / 100;
+      produccionBase *= variabilidadFactor;
+
+      // EGE
+      const calidad = 1 - tasaDefectosBase;
+      const ege = (disponibilidadReal * rendimiento * calidad) * 100;
+
+      // Producción final
+      const produccionReal = Math.round(Math.max(400, produccionBase));
+      const tasaDefectos = tasaDefectosBase * 100;
+      const defectosAbsolutos = Math.round(produccionReal * tasaDefectosBase);
+      const dpmo = (defectosAbsolutos * 1000000) / (produccionReal * 5);
+
+      // Actualizar KPIs
+      $('produccionReal').textContent = produccionReal.toLocaleString();
+      $('tasaDefectos').textContent = tasaDefectos.toFixed(2) + '%';
+      $('ege').textContent = ege.toFixed(1) + '%';
+      $('defectosAbs').textContent = defectosAbsolutos;
+      $('dpmo').textContent = Math.round(dpmo).toLocaleString();
+      $('disponReal').textContent = (disponibilidadReal * 100).toFixed(0) + '%';
+
+      // Actualizar estados
+      updateStatus(produccionReal, tasaDefectos, ege);
+
+      // Generar histórico
+      generarHistorico(produccionReal, tasaDefectos, ege);
+
+      // Actualizar gráfico
+      actualizarGrafico();
+
+      // Insights
+      updateInsights(produccionReal, tasaDefectos, ege, proveedor, mantenimiento, reentrenamiento);
+    }
+
+    function updateStatus(prod, defec, ege) {
+      const prodSt = prod >= 1140 ? 'green' : prod >= 1020 ? 'yellow' : 'red';
+      const defecSt = defec < 2 ? 'green' : defec < 3.5 ? 'yellow' : 'red';
+      const egeSt = ege >= 70 ? 'green' : ege >= 60 ? 'yellow' : 'red';
+      const dpmoVal = parseInt($('dpmo').textContent.replace(/,/g, ''));
+      const dpmoSt = dpmoVal < 3400 ? 'green' : dpmoVal < 8000 ? 'yellow' : 'red';
+
+      $('prodStatus').className = 'status-dot status-' + prodSt;
+      $('defecStatus').className = 'status-dot status-' + defecSt;
+      $('egeStatus').className = 'status-dot status-' + egeSt;
+      $('dpmoStatus').className = 'status-dot status-' + dpmoSt;
+    }
+
+    function updateInsights(prod, defec, ege, prov, mant, reen) {
+      let msg = '';
+      if (prov) msg += '📦 Proveedor B activo: defectos elevados. ';
+      if (mant) msg += '🔧 Mantenimiento impactando disponibilidad. ';
+      if (reen) msg += '👥 Reentrenamiento mejorando rendimiento. ';
+      if (!prov && !mant && !reen) msg += 'Sistema en condiciones normales.';
+
+      msg += ' EGE actual: ' + ege.toFixed(1) + '%';
+
+      $('insights').textContent = msg;
+    }
+
+    function generarHistorico(prod, defec, ege) {
+      historicoSimulacion = [];
+      for (let i = 0; i < 30; i++) {
+        historicoSimulacion.push({
+          dia: i + 1,
+          produccion: Math.round(prod + (Math.random() * 100 - 50)),
+          tasa_defectos: defec + (Math.random() * 1 - 0.5),
+          ege: ege + (Math.random() * 8 - 4)
+        });
+      }
+    }
+
+    function actualizarGrafico() {
+      const canvas = $('chartEvolucion');
+      const ctx = canvas.getContext('2d');
+      const container = canvas.parentElement;
+
+      if (historicoSimulacion.length === 0) return;
+
+      // Corrección principal:
+      // El gráfico anterior mezclaba producción (~1,200), defectos (%) y EGE (%) en una sola escala.
+      // Eso hacía que defectos y EGE quedaran aplastados en la parte inferior.
+      // Ahora se dibujan tres carriles con escalas independientes, manteniendo la misma lógica de datos.
+      const containerWidth = container.clientWidth || container.getBoundingClientRect().width || 900;
+      const cssWidth = Math.max(520, containerWidth - 32);
+      const cssHeight = 470;
+      const dpr = window.devicePixelRatio || 1;
+
+      canvas.style.width = cssWidth + 'px';
+      canvas.style.height = cssHeight + 'px';
+      canvas.width = Math.round(cssWidth * dpr);
+      canvas.height = Math.round(cssHeight * dpr);
+
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, cssWidth, cssHeight);
+
+      const datos = historicoSimulacion;
+      const left = 76;
+      const right = 28;
+      const top = 28;
+      const bottom = 42;
+      const gap = 22;
+      const plotWidth = cssWidth - left - right;
+      const trackHeight = (cssHeight - top - bottom - (gap * 2)) / 3;
+
+      const tracks = [
+        {
+          key: 'produccion',
+          title: 'Producción real',
+          unit: 'piezas',
+          color: '#22c55e',
+          min: 0,
+          max: Math.max(1200, Math.ceil(Math.max(...datos.map(d => d.produccion)) / 100) * 100),
+          target: 1200,
+          targetLabel: 'Meta 1,200'
+        },
+        {
+          key: 'tasa_defectos',
+          title: 'Tasa de defectos',
+          unit: '%',
+          color: '#f59e0b',
+          min: 0,
+          max: Math.max(10, Math.ceil(Math.max(...datos.map(d => d.tasa_defectos)) + 1)),
+          target: 2,
+          targetLabel: 'Objetivo 2%'
+        },
+        {
+          key: 'ege',
+          title: 'EGE',
+          unit: '%',
+          color: '#38bdf8',
+          min: 0,
+          max: 100,
+          target: 70,
+          targetLabel: 'Objetivo 70%'
+        }
+      ];
+
+      // Fondo general del gráfico
+      const radius = 14;
+      roundRect(ctx, 0, 0, cssWidth, cssHeight, radius);
+      ctx.fillStyle = 'rgba(2, 6, 23, .10)';
+      ctx.fill();
+
+      tracks.forEach((track, idx) => {
+        const y0 = top + idx * (trackHeight + gap);
+        dibujarCarrilSerie(ctx, datos, track, left, y0, plotWidth, trackHeight);
+      });
+
+      // Eje X compartido
+      ctx.fillStyle = 'rgba(255,255,255,.58)';
+      ctx.font = '12px Segoe UI';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+
+      for (let i = 0; i < datos.length; i += 5) {
+        const x = left + (plotWidth / (datos.length - 1)) * i;
+        ctx.fillText('D' + (i + 1), x, cssHeight - bottom + 18);
+      }
+
+      ctx.fillStyle = 'rgba(203,213,225,.75)';
+      ctx.font = '12px Segoe UI';
+      ctx.fillText('Días simulados', left + plotWidth / 2, cssHeight - 16);
+    }
+
+    function dibujarCarrilSerie(ctx, datos, track, left, y0, width, height) {
+      const { key, title, unit, color, min, max, target, targetLabel } = track;
+
+      // Área del carril
+      ctx.fillStyle = 'rgba(255,255,255,.035)';
+      ctx.strokeStyle = 'rgba(255,255,255,.09)';
+      ctx.lineWidth = 1;
+      roundRect(ctx, left, y0, width, height, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      // Cuadrícula horizontal
+      ctx.strokeStyle = 'rgba(255,255,255,.08)';
+      ctx.lineWidth = 1;
+      for (let i = 1; i <= 3; i++) {
+        const y = y0 + (height / 4) * i;
+        ctx.beginPath();
+        ctx.moveTo(left, y);
+        ctx.lineTo(left + width, y);
+        ctx.stroke();
+      }
+
+      // Línea objetivo
+      if (target !== undefined && target >= min && target <= max) {
+        const yTarget = y0 + height - ((target - min) / (max - min)) * height;
+        ctx.setLineDash([6, 5]);
+        ctx.strokeStyle = 'rgba(255,255,255,.38)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(left, yTarget);
+        ctx.lineTo(left + width, yTarget);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = 'rgba(255,255,255,.68)';
+        ctx.font = '11px Segoe UI';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'bottom';
+        ctx.fillText(targetLabel, left + width - 6, yTarget - 4);
+      }
+
+      // Título y escala
+      ctx.fillStyle = color;
+      ctx.font = '700 13px Segoe UI';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(title, 14, y0 + 18);
+
+      ctx.fillStyle = 'rgba(203,213,225,.72)';
+      ctx.font = '11px Segoe UI';
+      ctx.textAlign = 'right';
+      ctx.fillText(formatChartValue(max, unit), left - 10, y0 + 10);
+      ctx.fillText(formatChartValue(min, unit), left - 10, y0 + height - 10);
+
+      // Línea de datos
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 3;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+
+      datos.forEach((punto, i) => {
+        const value = Math.max(min, Math.min(max, punto[key]));
+        const x = left + (width / (datos.length - 1)) * i;
+        const y = y0 + height - ((value - min) / (max - min)) * height;
+
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+
+      ctx.stroke();
+
+      // Puntos
+      ctx.fillStyle = color;
+      datos.forEach((punto, i) => {
+        const value = Math.max(min, Math.min(max, punto[key]));
+        const x = left + (width / (datos.length - 1)) * i;
+        const y = y0 + height - ((value - min) / (max - min)) * height;
+        ctx.beginPath();
+        ctx.arc(x, y, 3.4, 0, 2 * Math.PI);
+        ctx.fill();
+      });
+
+      // Valor final visible
+      const ultimo = datos[datos.length - 1][key];
+      ctx.fillStyle = color;
+      ctx.font = '800 13px Segoe UI';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(formatChartValue(ultimo, unit), left + width - 8, y0 + 18);
+    }
+
+    function formatChartValue(value, unit) {
+      if (unit === 'piezas') return Math.round(value).toLocaleString() + ' pzas';
+      if (unit === '%') return value.toFixed(1) + '%';
+      return value.toFixed(1);
+    }
+
+    function roundRect(ctx, x, y, width, height, radius) {
+      const r = Math.min(radius, width / 2, height / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + width, y, x + width, y + height, r);
+      ctx.arcTo(x + width, y + height, x, y + height, r);
+      ctx.arcTo(x, y + height, x, y, r);
+      ctx.arcTo(x, y, x + width, y, r);
+      ctx.closePath();
+    }
+
+    function resetarSimulacion() {
+      $('proveedor').checked = false;
+      $('mantenimiento').checked = false;
+      $('reentrenamiento').checked = false;
+      $('desempenoOperarios').value = 100;
+      $('disponibilidad').value = 95;
+      $('variabilidad').value = 35;
+      updateSimulation();
+      showToast('Simulación reseteada');
+    }
+
+    function exportarCSV() {
+      let csv = 'Dia,Produccion,Tasa Defectos (%),EGE (%)\n';
+      historicoSimulacion.forEach(d => {
+        csv += `${d.dia},${d.produccion},${d.tasa_defectos.toFixed(2)},${d.ege.toFixed(2)}\n`;
+      });
+
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const link = document.createElement('a');
+      const url = URL.createObjectURL(blob);
+      link.setAttribute('href', url);
+      link.setAttribute('download', 'simulador_causa_efecto.csv');
+      link.click();
+      showToast('Datos descargados');
+    }
+
+    function exportarReflexion() {
+      const text = `REFLEXIÓN - SIMULADOR 1: CAUSA-EFECTO
+=====================================
+
+Pregunta 1: ${$('q1').value || 'Sin respuesta'}
+
+Pregunta 2: ${$('q2').value || 'Sin respuesta'}
+
+Pregunta 3: ${$('q3').value || 'Sin respuesta'}
+
+Causas activadas:
+- Proveedor B: ${$('proveedor').checked ? 'Sí' : 'No'}
+- Mantenimiento: ${$('mantenimiento').checked ? 'Sí' : 'No'}
+- Reentrenamiento: ${$('reentrenamiento').checked ? 'Sí' : 'No'}
+
+Parámetros:
+- Desempeño: ${$('desempenoOperarios').value}%
+- Disponibilidad: ${$('disponibilidad').value}%
+- Variabilidad: ${$('variabilidad').value}%`;
+
+      const blob = new Blob([text], { type: 'text/plain' });
+      const link = document.createElement('a');
+      const url = URL.createObjectURL(blob);
+      link.setAttribute('href', url);
+      link.setAttribute('download', 'reflexion_simulador_01.txt');
+      link.click();
+      showToast('Reflexión guardada');
+    }
+
+    function resetarTodo() {
+      resetarSimulacion();
+      $('q1').value = '';
+      $('q2').value = '';
+      $('q3').value = '';
+      gotoScreen(0);
+    }
+
+    function showToast(msg) {
+      const t = $('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 1800);
+    }
+
+    // Redibujar el gráfico si cambia el tamaño de la ventana y la pantalla del gráfico está activa.
+    window.addEventListener('resize', () => {
+      if (currentScreen === 2) {
+        actualizarGrafico();
+      }
+    });
+
+    // Inicializar
+    updateSimulation();
+  </script>
+</body>
+</html>
